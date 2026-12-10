@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ağırlık defteri</title>
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-512.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Ağırlık">
+<meta name="theme-color" content="#1f45c4">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;800&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: koçun programı gibi net, sert, salon havası
+   IDEA: duvara asılı program kartı + cebindeki defter
+   PICTURE: günün hareket kartları, set satırları; işin kendisi
+   COLOUR and TYPE: kraliyet mavisi zemin, beyaz kartlar, sarı vurgu; Barlow Condensed + Barlow
+   LAYOUT: tek sütun, üstte hafta ve gün sekmeleri yapışkan */
+:root{color-scheme:light dark;--bg:light-dark(#1f45c4,#0a1640);--card:light-dark(#ffffff,#13224f);--ink:light-dark(#0b1233,#eef2ff);--mut:light-dark(#5b6487,#9fb0e0);--line:light-dark(#e3e7f3,#24356e);--acc:#ffc928;--on:#fff;--inp:light-dark(#f2f4fb,#0d1a44)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip;min-height:100vh}
+h1,h2,.cond{font-family:"Barlow Condensed",Barlow,sans-serif}
+button{font:inherit;cursor:pointer}
+button:focus-visible,input:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.top{position:sticky;top:0;z-index:5;background:var(--bg);padding:14px max(4vw,14px) 10px;box-shadow:0 6px 16px -10px rgba(0,0,0,.5)}
+.wrap{max-width:640px;margin:0 auto}
+h1{margin:0;color:var(--on);font-size:30px;line-height:1.05;font-weight:800;letter-spacing:.01em}
+.sub{color:#c9d5ff;font-size:14px;margin:2px 0 10px}
+.wk{display:flex;align-items:center;gap:8px;color:var(--on)}
+.wk button{width:44px;height:44px;border-radius:12px;border:0;background:rgba(255,255,255,.14);color:var(--on);font-size:22px}
+.wk .lbl{flex:1;text-align:center;font-family:"Barlow Condensed";font-weight:600;font-size:20px;line-height:1.1}
+.wk .lbl small{display:block;font-family:Barlow;font-size:13px;color:#c9d5ff;font-weight:500}
+.today{height:44px;padding:0 12px;border-radius:12px;border:0;background:var(--acc);color:#0b1233;font-weight:600;font-size:14px}
+.tabs{display:flex;gap:6px;margin-top:10px;overflow-x:auto;scrollbar-width:none}
+.tabs::-webkit-scrollbar{display:none}
+.tab{flex:1 0 auto;min-height:44px;padding:4px 12px;border-radius:12px;border:2px solid rgba(255,255,255,.25);background:transparent;color:var(--on);font-family:"Barlow Condensed";font-weight:600;font-size:17px;line-height:1.1}
+.tab small{display:block;font-family:Barlow;font-size:11px;opacity:.8}
+.tab[aria-selected=true]{background:#fff;color:#1f45c4;border-color:#fff}
+.tab.done small{color:var(--acc);opacity:1}
+.tab[aria-selected=true].done small{color:#0a8a4a}
+</style>
+<header class="top"><div class="wrap">
+  <h1>Guray’s Hypertrophy Max</h1>
+  <div class="sub" id="status"></div>
+  <div class="wk">
+    <button id="prev" aria-label="Önceki hafta">‹</button>
+    <div class="lbl" id="wlbl"></div>
+    <button id="next" aria-label="Sonraki hafta">›</button>
+    <button class="today" id="today">Bu hafta</button>
+  </div>
+  <div class="tabs" id="tabs" role="tablist"></div>
+</div></header>
+
+<style>
+main{padding:14px max(4vw,14px) 60px}
+.note{color:#dbe4ff;font-size:14px;margin:0 0 12px}
+.ex{background:var(--card);border-radius:16px;padding:14px 14px 10px;margin-bottom:12px;box-shadow:0 2px 0 rgba(0,0,0,.08)}
+.eh{display:flex;justify-content:space-between;gap:10px;align-items:flex-start}
+.ex h2{margin:0;font-size:21px;line-height:1.1;font-weight:800}
+.pr{flex:none;text-align:right;font-family:"Barlow Condensed";font-weight:600;font-size:17px;line-height:1.1;white-space:nowrap}
+.pr small{display:block;font-family:Barlow;font-size:13px;color:var(--mut);font-weight:500}
+.tag{display:inline-block;margin-top:4px;font-size:12px;font-weight:600;background:var(--acc);color:#0b1233;border-radius:6px;padding:1px 7px}
+.last{font-size:13px;color:var(--mut);margin:6px 0 4px}
+.last b{color:var(--ink);font-weight:600}
+.set{display:grid;grid-template-columns:3.2em minmax(0,1fr) 1.2em minmax(0,1fr);align-items:center;gap:6px;padding:5px 0}
+.set span{font-size:13px;color:var(--mut);font-weight:600}
+.set i{text-align:center;color:var(--mut);font-style:normal}
+.f{position:relative}
+.f input{width:100%;height:48px;border-radius:12px;border:2px solid transparent;background:var(--inp);color:var(--ink);font:600 18px Barlow;padding:0 40px 0 12px;text-align:right}
+.f input::placeholder{color:var(--mut);opacity:.55;font-weight:500}
+.f input:focus{border-color:#1f45c4;outline:none;background:var(--card)}
+.f em{position:absolute;right:11px;top:50%;transform:translateY(-50%);font-style:normal;font-size:13px;color:var(--mut);pointer-events:none}
+.acts{display:flex;gap:8px;margin-top:6px}
+.acts button{min-height:40px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:transparent;color:var(--mut);font-size:14px;font-weight:600}
+.hist{margin:6px 0 2px;border-top:1px solid var(--line);padding-top:6px;font-size:14px}
+.hist div{display:flex;justify-content:space-between;gap:10px;padding:3px 0}
+.hist div span:last-child{text-align:right}
+.empty{color:var(--mut);font-size:14px}
+.ok{color:#0a8a4a}
+.bkp{margin-top:24px;color:#dbe4ff;font-size:14px}.bkp p{margin:0 0 8px}.bkp button{min-height:44px;padding:0 14px;margin:0 8px 8px 0;border-radius:12px;border:2px solid rgba(255,255,255,.35);background:transparent;color:#fff;font-weight:600}
+</style>
+<main><div class="wrap">
+  <p class="note" id="dnote"></p>
+  <div id="list"></div>
+  <div class="bkp"><p>Telefon değişirse diye ara sıra yedek al.</p>
+  <button id="bk">Yedek indir</button><button id="rs">Yedekten yükle</button>
+  <input type="file" id="rf" accept="application/json,.json" hidden></div>
+</div></main>
+
+<script>
+{
+const P=[
+ {k:'pzt',d:'Pazartesi',s:'Pzt',x:[['Plate Loaded Chest Press',2,'5-6','RIR 1'],['Smith Machine Low Incline Press',2,'5-6','RIR 1'],['Chest Fly Machine',1,'6-8','Failure'],['Shoulder Press Machine',2,'6-8','RIR 1'],['Lateral Raise',3,'8-10','Failure'],['Triceps Pushdown',2,'6-8','Failure'],['Overhead Rope Extension',2,'8-10','Failure']]},
+ {k:'sal',d:'Salı',s:'Salı',x:[['Lat Pulldown',2,'6-8','RIR 1-Failure'],['Plate Loaded Wide Grip Row',3,'6-8','RIR 1-Failure'],['Cable Row',1,'8-10','Failure'],['Incline Dumbbell Curl',2,'6-8','Failure'],['Cable Curl',2,'6-8','Failure'],['Hammer Curl',2,'8-10','Failure','Süperset'],['Reverse Barbell Curl',2,'8-10','Failure','Süperset']]},
+ {k:'car',d:'Çarşamba',s:'Çar',x:[['Leg Press',2,'6-8','RIR 1-2'],['Smith Machine Squat',2,'6-8','RIR 1-2'],['Leg Extension',2,'8-10','Failure'],['Seated Leg Curl',3,'8-10','RIR 1']]},
+ {k:'cum',d:'Cuma',s:'Cuma',x:[['Shoulder Press Machine',2,'6-8','Failure'],['Lateral Raise',3,'8-10','Failure'],['Smith Machine Low Incline Press',2,'5-6','RIR 1'],['Chest Fly Machine',2,'6-8','Failure'],['Cable Rear Delt Fly',2,'8-10','Failure'],['Triceps Pushdown',2,'6-8','Failure'],['Overhead Rope Extension',2,'8-10','Failure']]},
+ {k:'cmt',d:'Cumartesi',s:'Cmt',x:[['Plate Loaded Wide Grip Row',3,'6-8','RIR 1-Failure'],['Lat Pulldown',3,'6-8','RIR 1-Failure'],['Romanian Deadlift',2,'5-6','RIR 1-2'],['Cable Curl',2,'6-8','Failure'],['Hammer Curl',2,'8-10','Failure','Süperset'],['Reverse Barbell Curl',2,'8-10','Failure','Süperset'],['Leg Extension',2,'6-8','Failure'],['Seated Leg Curl',1,'8-10','Failure']]},
+ {k:'ek',d:'Ek',s:'Ek',n:'Haftada 2 antrenmanın sonunda yapılır.',x:[['Cable Crunch',3,'10',''],['Standing Calf Raise',3,'10','']]}
+];
+const slug=s=>s.toLowerCase().replace(/[^a-z0-9]+/g,'-');
+P.forEach(p=>p.x.forEach(e=>e.id=p.k+'-'+slug(e[0])));
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad=n=>String(n).padStart(2,'0');
+const ymd=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const monday=d=>{const x=new Date(d.getFullYear(),d.getMonth(),d.getDate());x.setDate(x.getDate()-((x.getDay()+6)%7));return x};
+const parse=s=>{const[a,b,c]=s.split('-').map(Number);return new Date(a,b-1,c)};
+const AY=['Oca','Şub','Mar','Nis','May','Haz','Tem','Ağu','Eyl','Eki','Kas','Ara'];
+const fmt=d=>d.getDate()+' '+AY[d.getMonth()];
+const nowWk=ymd(monday(new Date()));
+let wk=nowWk;
+const dayMap={1:'pzt',2:'sal',3:'car',5:'cum',6:'cmt'};
+let day=dayMap[new Date().getDay()]||'pzt';
+let W={};          // {weekKey:{e:{exId:[[kg,reps],...]}}}
+let db=null,col=null,ready=false,openH={};
+const LS='agirlik-defteri-v1';
+try{W=JSON.parse(localStorage.getItem(LS))||{}}catch(e){W={}}
+const saveLocal=()=>{try{localStorage.setItem(LS,JSON.stringify(W))}catch(e){}};
+
+const sets=(w,id)=>(W[w]&&W[w].e&&W[w].e[id])||[];
+const filled=r=>r&&(r[0]!==''&&r[0]!=null);
+const txt=arr=>arr.filter(filled).map(r=>r[0]+(r[1]?'×'+r[1]:'')).join(', ');
+function prevOf(id,w){
+  const ks=Object.keys(W).filter(k=>k<w).sort().reverse();
+  for(const k of ks){const s=sets(k,id);if(s.some(filled))return{k,s}}
+  return null;
+}
+function dayDone(p,w){return p.x.every(e=>{const s=sets(w,e.id);let n=0;for(let i=0;i<e[1];i++)if(filled(s[i]))n++;return n>=e[1]})}
+function dayCount(p,w){return p.x.filter(e=>sets(w,e.id).some(filled)).length}
+
+function renderTop(){
+  const m=parse(wk),e=new Date(m);e.setDate(e.getDate()+6);
+  $('wlbl').innerHTML=esc(fmt(m)+' – '+fmt(e))+'<small>'+(wk===nowWk?'Bu hafta':wk<nowWk?'Geçmiş hafta':'Gelecek hafta')+'</small>';
+  $('today').style.visibility=wk===nowWk?'hidden':'visible';
+  $('tabs').innerHTML=P.map(p=>{const c=dayCount(p,wk),done=dayDone(p,wk);
+    return `<button class="tab${done?' done':''}" role="tab" aria-selected="${p.k===day}" data-k="${p.k}">${esc(p.s)}<small>${done?'✓ tamam':c+'/'+p.x.length}</small></button>`}).join('');
+}
+function renderList(){
+  const p=P.find(q=>q.k===day);
+  $('dnote').textContent=p.n||p.d+' · kilo ve tekrarı yaz, otomatik kaydedilir.';
+  $('list').innerHTML=p.x.map(e=>{
+    const cur=sets(wk,e.id),pv=prevOf(e.id,wk);
+    let rows='';
+    for(let i=0;i<e[1];i++){const r=cur[i]||['',''],q=pv&&pv.s[i]||['',''];
+      rows+=`<div class="set"><span>Set ${i+1}</span>
+      <label class="f"><input inputmode="decimal" aria-label="${esc(e[0])} set ${i+1} kilo" data-id="${e.id}" data-i="${i}" data-j="0" value="${esc(r[0]??'')}" placeholder="${esc(q[0]??'')}"><em>kg</em></label><i>×</i>
+      <label class="f"><input inputmode="numeric" aria-label="${esc(e[0])} set ${i+1} tekrar" data-id="${e.id}" data-i="${i}" data-j="1" value="${esc(r[1]??'')}" placeholder="${esc(q[1]??'')}"><em>tkr</em></label></div>`}
+    let h='';
+    if(openH[e.id]){const ks=Object.keys(W).filter(k=>sets(k,e.id).some(filled)).sort().reverse().slice(0,10);
+      h='<div class="hist">'+(ks.length?ks.map(k=>`<div><span>${esc(fmt(parse(k)))}</span><span>${esc(txt(sets(k,e.id)))}</span></div>`).join(''):'<div class="empty">Henüz kayıt yok.</div>')+'</div>'}
+    return `<section class="ex"><div class="eh"><div><h2>${esc(e[0])}</h2>${e[4]?`<span class="tag">${esc(e[4])}</span>`:''}</div>
+      <div class="pr">${e[1]}×${esc(e[2])}<small>${esc(e[3])}</small></div></div>
+      <div class="last">${pv?`Son (${esc(fmt(parse(pv.k)))}): <b>${esc(txt(pv.s))}</b>`:'İlk kayıt: ağırlığını yaz.'}</div>
+      ${rows}
+      <div class="acts">${pv?`<button data-copy="${e.id}">Geçen haftayı kopyala</button>`:''}<button data-hist="${e.id}">${openH[e.id]?'Geçmişi gizle':'Geçmiş'}</button></div>${h}</section>`}).join('');
+}
+function render(){renderTop();renderList()}
+
+function queueSave(){saveLocal()}
+function status(t){$('status').textContent=t}
+function setVal(id,i,j,v){
+  W[wk]=W[wk]||{e:{}};const s=(W[wk].e[id]=W[wk].e[id]||[]);
+  while(s.length<=i)s.push(['','']);
+  s[i]=[...s[i]];s[i][j]=v.replace(',','.').trim();
+  queueSave(wk);renderTop();
+}
+
+$('list').addEventListener('input',ev=>{const t=ev.target;if(!t.dataset.id)return;setVal(t.dataset.id,+t.dataset.i,+t.dataset.j,t.value)});
+$('list').addEventListener('click',ev=>{
+  const c=ev.target.closest('[data-copy]'),h=ev.target.closest('[data-hist]');
+  if(c){const id=c.dataset.copy,pv=prevOf(id,wk);if(!pv)return;W[wk]=W[wk]||{e:{}};W[wk].e[id]=pv.s.map(r=>[...r]);queueSave(wk);render()}
+  if(h){openH[h.dataset.hist]=!openH[h.dataset.hist];renderList()}
+});
+$('tabs').addEventListener('click',ev=>{const b=ev.target.closest('[data-k]');if(!b)return;day=b.dataset.k;render();window.scrollTo({top:0})});
+const shift=n=>{const d=parse(wk);d.setDate(d.getDate()+7*n);wk=ymd(d);render()};
+$('prev').onclick=()=>shift(-1);$('next').onclick=()=>shift(1);$('today').onclick=()=>{wk=nowWk;render()};
+
+render();
+status('Kayıtlar bu telefonda duruyor');
+try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
+$('bk').onclick=()=>{
+  const blob=new Blob([JSON.stringify(W)],{type:'application/json'});
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='agirlik-yedek-'+ymd(new Date())+'.json';
+  document.body.appendChild(a);a.click();a.remove();status('Yedek indirildi ✓');
+};
+$('rs').onclick=()=>$('rf').click();
+$('rf').onchange=async ev=>{
+  const f=ev.target.files[0];if(!f)return;
+  try{const d=JSON.parse(await f.text());if(typeof d!=='object'||!d)throw 0;
+    W=Object.assign({},W,d);saveLocal();render();status('Yedek yüklendi ✓')}catch(e){status('Bu dosya okunamadı')}
+  ev.target.value='';
+};
+if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
+}
+</script>
+</body>
+</html>
